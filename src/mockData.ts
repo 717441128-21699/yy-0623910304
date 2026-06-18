@@ -6,24 +6,28 @@ export const mockGroups: ObservationGroup[] = [
     name: '京津冀政策观察',
     isSmart: true,
     matchRule: { region: '京津冀', policyCategory: '经济政策' },
+    alertThreshold: { newReports: 20, selfMediaFollowUps: 150, agendaLevel: 'alert' },
   },
   {
     id: 'g2',
     name: '教育改革动态',
     isSmart: true,
     matchRule: { department: '教育部', policyCategory: '教育改革' },
+    alertThreshold: { selfMediaFollowUps: 300, agendaLevel: 'alert' },
   },
   {
     id: 'g3',
     name: '公共卫生舆情',
     isSmart: true,
     matchRule: { department: '卫健委', policyCategory: '公共卫生' },
+    alertThreshold: { agendaLevel: 'alert' },
   },
   {
     id: 'g4',
     name: '长三角产业升级',
     isSmart: true,
     matchRule: { region: '长三角', policyCategory: '产业政策' },
+    alertThreshold: { newReports: 10, agendaLevel: 'alert' },
   },
 ]
 
@@ -49,6 +53,7 @@ export const mockTopics: Topic[] = [
     lastUpdated: '2026-06-19 14:32',
     involvedParties: ['雄安新区管委会', '河北省发改委', '入驻企业代表'],
     hasOfficialResponse: false,
+    dispositionStatus: 'pending_verify',
     timeline: [
       { time: '06-18 09:00', event: '媒体首次报道雄安新区启动区开放企业入驻' },
       { time: '06-18 15:30', event: '多家自媒体解读税收"五免五减"政策' },
@@ -141,6 +146,7 @@ export const mockTopics: Topic[] = [
     lastUpdated: '2026-06-19 13:50',
     involvedParties: ['教育部考试中心', '各省级招办', '高三学生及家长'],
     hasOfficialResponse: true,
+    dispositionStatus: 'contacted_official',
     timeline: [
       { time: '06-17 15:00', event: '教育部新闻发布会提及志愿填报改革方向' },
       { time: '06-18 08:00', event: '自媒体大量解读"一档多投"模式' },
@@ -213,6 +219,7 @@ export const mockTopics: Topic[] = [
     lastUpdated: '2026-06-19 12:15',
     involvedParties: ['国家疾控中心', '各地卫健委', '社区医疗机构'],
     hasOfficialResponse: true,
+    dispositionStatus: 'ready_to_follow',
     timeline: [
       { time: '06-15 09:00', event: '媒体报道南方多地流感就诊人数上升' },
       { time: '06-16 14:00', event: '网民讨论是否出现新型流感毒株' },
@@ -273,6 +280,7 @@ export const mockTopics: Topic[] = [
     lastUpdated: '2026-06-19 10:00',
     involvedParties: ['长三角区域合作办公室', '各省市工信部门', '制造业企业'],
     hasOfficialResponse: false,
+    dispositionStatus: 'pending_verify',
     timeline: [
       { time: '06-10 09:00', event: '长三角一体化发展论坛提及数字化转型补贴' },
       { time: '06-14 10:00', event: '企业在社交媒体反映补贴申请困难' },
@@ -323,6 +331,7 @@ export const mockTopics: Topic[] = [
     lastUpdated: '2026-06-19 15:10',
     involvedParties: ['公安部户政管理局', '京津冀三地人社部门'],
     hasOfficialResponse: false,
+    dispositionStatus: 'postponed',
     timeline: [
       { time: '06-17 10:00', event: '某省党报刊登户籍互通改革文章' },
       { time: '06-18 14:00', event: '多家自媒体解读"北京户口放开"传言' },

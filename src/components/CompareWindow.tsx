@@ -28,10 +28,12 @@ function SourceCard({
   item,
   topicId,
   onMark,
+  onNote,
 }: {
   item: SourceItem
   topicId: string
   onMark: (sourceId: string, mark: SourceMark) => void
+  onNote: (sourceId: string, note: string) => void
 }) {
   const mark = item.mark || 'none'
   const isStarred = mark === 'starred'
@@ -47,11 +49,21 @@ function SourceCard({
       </div>
       <h4 className="source-title">{item.title}</h4>
       <p className="source-content">{item.content}</p>
+      <div className="source-note-area">
+        <textarea
+          className="source-note-input"
+          placeholder="✍️ 编辑核实摘记（如关键数据、需采访点、疑点等）..."
+          value={item.note || ''}
+          onChange={(e) => onNote(item.id, e.target.value)}
+          rows={item.note ? 2 : 1}
+        />
+      </div>
       <div className="source-card-footer">
         <div className="mark-info">
           <span className={`mark-indicator mark-${mark}`}>
             {markStyles[mark].icon} {markStyles[mark].label}
           </span>
+          {item.note && <span className="note-exist-badge">📝 已写摘记</span>}
         </div>
         <div className="mark-actions">
           <button
@@ -80,12 +92,14 @@ function SourceColumn({
   topicId,
   filter,
   onMark,
+  onNote,
 }: {
   category: SourceCategory
   sources: SourceItem[]
   topicId: string
   filter: SourceFilter
   onMark: (sourceId: string, mark: SourceMark) => void
+  onNote: (sourceId: string, note: string) => void
 }) {
   const config = columnConfig[category]
   const filtered =
@@ -96,6 +110,7 @@ function SourceColumn({
         : sources.filter((s) => (s.mark || 'none') === filter)
   const starredCount = sources.filter((s) => s.mark === 'starred').length
   const unreadCount = sources.filter((s) => !s.mark || s.mark === 'none').length
+  const noteCount = sources.filter((s) => s.note && s.note.trim().length > 0).length
 
   return (
     <div className="source-column">
@@ -112,6 +127,7 @@ function SourceColumn({
         <div className="column-mini-stats">
           {unreadCount > 0 && <span className="mini-count unread">{unreadCount}未读</span>}
           {starredCount > 0 && <span className="mini-count star">{starredCount}★</span>}
+          {noteCount > 0 && <span className="mini-count note">{noteCount}📝</span>}
         </div>
       </div>
       <div className="column-body">
@@ -127,7 +143,7 @@ function SourceColumn({
               return bW - aW
             })
             .map((s) => (
-              <SourceCard key={s.id} item={s} topicId={topicId} onMark={onMark} />
+              <SourceCard key={s.id} item={s} topicId={topicId} onMark={onMark} onNote={onNote} />
             ))
         )}
       </div>
@@ -173,7 +189,7 @@ function TopicHeader({ topic, agenda }: { topic: Topic; agenda: { level: AgendaL
 }
 
 export default function CompareWindow() {
-  const { selectedTopic, setSelectedTopicId, markSource, assessAgenda } = useStore()
+  const { selectedTopic, setSelectedTopicId, markSource, setSourceNote, assessAgenda } = useStore()
   const [filter, setFilter] = useState<SourceFilter>('all')
 
   useEffect(() => {
@@ -191,6 +207,11 @@ export default function CompareWindow() {
   const handleMark = (sourceId: string, mark: SourceMark) => {
     if (!selectedTopic) return
     markSource(selectedTopic.id, sourceId, mark)
+  }
+
+  const handleNote = (sourceId: string, note: string) => {
+    if (!selectedTopic) return
+    setSourceNote(selectedTopic.id, sourceId, note)
   }
 
   if (!selectedTopic || !agenda) {
@@ -223,13 +244,14 @@ export default function CompareWindow() {
   const totalStarred = selectedTopic.sources.filter((s) => s.mark === 'starred').length
   const totalRead = selectedTopic.sources.filter((s) => s.mark === 'read').length
   const totalUnread = totalSources - totalStarred - totalRead
+  const totalNotes = selectedTopic.sources.filter((s) => s.note && s.note.trim().length > 0).length
 
   return (
     <div className="window compare-window">
       <header className="window-header">
         <h1>对比阅读</h1>
         <div className="header-actions compare-actions">
-          <span className="subtitle">多源交叉验证 · 已标记 {totalStarred}★ / {totalRead}✓ / {totalUnread}未读</span>
+          <span className="subtitle">多源交叉验证 · 已标记 {totalStarred}★ / {totalRead}✓ / {totalUnread}未读 / {totalNotes}📝摘记</span>
           <div className="filter-tabs">
             {([
               { k: 'all', label: '全部', count: totalSources },
@@ -317,6 +339,7 @@ export default function CompareWindow() {
               topicId={selectedTopic.id}
               filter={filter}
               onMark={handleMark}
+              onNote={handleNote}
             />
           ))}
         </div>

@@ -1,15 +1,44 @@
 import { useState, useEffect, useCallback } from 'react'
 import { mockTopics, mockGroups } from './mockData'
-import type { Topic, ObservationGroup, AgendaAssessment, SourceMark } from './types'
+import type {
+  Topic,
+  ObservationGroup,
+  AgendaAssessment,
+  SourceMark,
+  DispositionStatus,
+  GroupAlertTrigger,
+} from './types'
 
 let listeners: Array<() => void> = []
 let currentSelectedTopicId: string | null = null
 let currentGroupFilter: string | null = null
 let topicsData: Topic[] = [...mockTopics]
 let groupsData: ObservationGroup[] = [...mockGroups]
+let isApplyingRemoteState = false
 
 function notify() {
   listeners.forEach((l) => l())
+}
+
+function broadcastState() {
+  if (isApplyingRemoteState) return
+  if (typeof window !== 'undefined' && window.electronAPI?.broadcastStateChange) {
+    try {
+      window.electronAPI.broadcastStateChange({
+        topics: topicsData,
+        groups: groupsData,
+        selectedTopicId: currentSelectedTopicId,
+      })
+    } catch (e) {
+      // ignore broadcast errors (e.g., preload not ready in dev)
+    }
+  }
+}
+
+function mutateAndNotify(mutator: () => void) {
+  mutator()
+  notify()
+  broadcastState()
 }
 
 export function matchTopicToGroup(topic: Topic, group: ObservationGroup): boolean {
@@ -92,14 +121,45 @@ export function assessAgenda(topic: Topic): AgendaAssessment {
   return { level, score, label, suggestion, factors }
 }
 
+export function evaluateGroupAlerts(group: ObservationGroup, topics: Topic[]): GroupAlertTrigger[] {
+  if (!group.isSmart || !group.alertThreshold) return []
+  const matched = topics.filter((t) => matchTopicToGroup(t, group))
+  const th = group.alertThreshold
+  const triggers: GroupAlertTrigger[] = []
+
+  for (const t of matched) {
+    const reasons: string[] = []
+    const agenda = assessAgenda(t)
+    if (th.newReports !== undefined && t.newReports >= th.newReports) {
+      reasons.push(`新增报道 ${t.newReports} ≥ 阈值 ${th.newReports}`)
+    }
+    if (th.selfMediaFollowUps !== undefined && t.selfMediaFollowUps >= th.selfMediaFollowUps) {
+      reasons.push(`自媒体跟进 ${t.selfMediaFollowUps} ≥ 阈值 ${th.selfMediaFollowUps}`)
+    }
+    if (th.agendaLevel) {
+      if (th.agendaLevel === 'urgent' && agenda.level === 'urgent') {
+        reasons.push(`触发一级预警 (${agenda.score}分)`)
+      } else if (th.agendaLevel === 'alert' && (agenda.level === 'urgent' || agenda.level === 'alert')) {
+        reasons.push(`触发${agenda.level === 'urgent' ? '一级' : '二级'}预警 (${agenda.score}分)`)
+      }
+    }
+    if (reasons.length > 0) {
+      triggers.push({ groupId: group.id, topicId: t.id, topicTitle: t.title, reasons })
+    }
+  }
+  return triggers
+}
+
 export function setSelectedTopicId(id: string | null) {
-  currentSelectedTopicId = id
-  notify()
+  mutateAndNotify(() => {
+    currentSelectedTopicId = id
+  })
 }
 
 export function setGroupFilter(groupId: string | null) {
-  currentGroupFilter = groupId
-  notify()
+  mutateAndNotify(() => {
+    currentGroupFilter = groupId
+  })
 }
 
 export function getSelectedTopic(): Topic | null {
@@ -113,7 +173,30 @@ export function useStore() {
   useEffect(() => {
     const listener = () => setTick((t) => t + 1)
     listeners.push(listener)
+
+    let removed = false
+    const handleRemoteState = (payload: {
+      topics: Topic[]
+      groups: ObservationGroup[]
+      selectedTopicId: string | null
+    }) => {
+      if (removed) return
+      isApplyingRemoteState = true
+      try {
+        topicsData = payload.topics
+        groupsData = payload.groups
+        currentSelectedTopicId = payload.selectedTopicId
+        setTick((t) => t + 1)
+      } finally {
+        isApplyingRemoteState = false
+      }
+    }
+    if (typeof window !== 'undefined' && window.electronAPI?.onStateChanged) {
+      window.electronAPI.onStateChanged(handleRemoteState)
+    }
+
     return () => {
+      removed = true
       listeners = listeners.filter((l) => l !== listener)
     }
   }, [])
@@ -130,37 +213,73 @@ export function useStore() {
 
   const updateVerificationPoint = useCallback(
     (topicId: string, pointId: string, status: 'pending' | 'verified' | 'warning') => {
-      topicsData = topicsData.map((t) => {
-        if (t.id !== topicId) return t
-        return {
-          ...t,
-          verificationPoints: t.verificationPoints.map((p) =>
-            p.id === pointId ? { ...p, status } : p
-          ),
-        }
+      mutateAndNotify(() => {
+        topicsData = topicsData.map((t) => {
+          if (t.id !== topicId) return t
+          return {
+            ...t,
+            verificationPoints: t.verificationPoints.map((p) =>
+              p.id === pointId ? { ...p, status } : p
+            ),
+          }
+        })
       })
-      notify()
     },
     []
   )
 
   const markSource = useCallback((topicId: string, sourceId: string, mark: SourceMark) => {
-    topicsData = topicsData.map((t) => {
-      if (t.id !== topicId) return t
-      return {
-        ...t,
-        sources: t.sources.map((s) =>
-          s.id === sourceId ? { ...s, mark } : s
-        ),
-      }
+    mutateAndNotify(() => {
+      topicsData = topicsData.map((t) => {
+        if (t.id !== topicId) return t
+        return {
+          ...t,
+          sources: t.sources.map((s) =>
+            s.id === sourceId ? { ...s, mark } : s
+          ),
+        }
+      })
     })
-    notify()
+  }, [])
+
+  const setSourceNote = useCallback((topicId: string, sourceId: string, note: string) => {
+    mutateAndNotify(() => {
+      topicsData = topicsData.map((t) => {
+        if (t.id !== topicId) return t
+        return {
+          ...t,
+          sources: t.sources.map((s) =>
+            s.id === sourceId ? { ...s, note } : s
+          ),
+        }
+      })
+    })
+  }, [])
+
+  const setDisposition = useCallback((topicId: string, status: DispositionStatus | undefined) => {
+    mutateAndNotify(() => {
+      topicsData = topicsData.map((t) =>
+        t.id === topicId ? { ...t, dispositionStatus: status } : t
+      )
+    })
   }, [])
 
   const addGroup = useCallback((group: ObservationGroup) => {
-    groupsData = [...groupsData, group]
-    notify()
+    mutateAndNotify(() => {
+      groupsData = [...groupsData, group]
+    })
   }, [])
+
+  const updateGroupThreshold = useCallback(
+    (groupId: string, threshold: ObservationGroup['alertThreshold']) => {
+      mutateAndNotify(() => {
+        groupsData = groupsData.map((g) =>
+          g.id === groupId ? { ...g, alertThreshold: threshold } : g
+        )
+      })
+    },
+    []
+  )
 
   return {
     topics: filteredTopics,
@@ -173,7 +292,11 @@ export function useStore() {
     setGroupFilter,
     updateVerificationPoint,
     markSource,
+    setSourceNote,
+    setDisposition,
     addGroup,
+    updateGroupThreshold,
     assessAgenda,
+    evaluateGroupAlerts,
   }
 }

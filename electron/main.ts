@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, webContents } from 'electron'
 import path from 'node:path'
 
 process.env.DIST = path.join(__dirname, '../dist')
@@ -77,6 +77,21 @@ ipcMain.on('open-topic', (_event, topicId: string) => {
   if (tipsWin) {
     tipsWin.webContents.send('topic-selected', topicId)
     tipsWin.focus()
+  }
+})
+
+interface StatePayload {
+  topics: unknown[]
+  groups: unknown[]
+  selectedTopicId: string | null
+}
+
+ipcMain.on('store-state-changed', (event, payload: StatePayload) => {
+  const senderId = event.sender.id
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc.id !== senderId && !wc.isDestroyed()) {
+      wc.send('store-state-broadcast', payload)
+    }
   }
 })
 

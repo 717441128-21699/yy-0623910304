@@ -1,3 +1,9 @@
+export type DispositionStatus =
+  | 'pending_verify'
+  | 'contacted_official'
+  | 'ready_to_follow'
+  | 'postponed'
+
 export interface ObservationGroup {
   id: string
   name: string
@@ -7,6 +13,11 @@ export interface ObservationGroup {
     department?: string
     policyCategory?: string
     keyword?: string
+  }
+  alertThreshold?: {
+    newReports?: number
+    selfMediaFollowUps?: number
+    agendaLevel?: 'urgent' | 'alert'
   }
 }
 
@@ -22,6 +33,7 @@ export interface SourceItem {
   content: string
   url?: string
   mark?: SourceMark
+  note?: string
 }
 
 export interface CommentFocus {
@@ -47,6 +59,13 @@ export interface AgendaAssessment {
   factors: { label: string; value: number; weight: number }[]
 }
 
+export interface GroupAlertTrigger {
+  groupId: string
+  topicId: string
+  topicTitle: string
+  reasons: string[]
+}
+
 export interface Topic {
   id: string
   title: string
@@ -67,6 +86,7 @@ export interface Topic {
   involvedParties: string[]
   hasOfficialResponse: boolean
   lastUpdated: string
+  dispositionStatus?: DispositionStatus
 }
 
 declare global {
@@ -74,6 +94,18 @@ declare global {
     electronAPI?: {
       openTopic: (topicId: string) => void
       onTopicSelected: (callback: (topicId: string) => void) => void
+      broadcastStateChange: (payload: {
+        topics: Topic[]
+        groups: ObservationGroup[]
+        selectedTopicId: string | null
+      }) => void
+      onStateChanged: (
+        callback: (payload: {
+          topics: Topic[]
+          groups: ObservationGroup[]
+          selectedTopicId: string | null
+        }) => void
+      ) => void
     }
   }
 }

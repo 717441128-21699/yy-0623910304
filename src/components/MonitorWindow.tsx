@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useStore, matchTopicToGroup } from '../store'
-import type { Topic, ObservationGroup } from '../types'
-import type { AgendaLevel } from '../types'
+import { useStore, matchTopicToGroup, evaluateGroupAlerts } from '../store'
+import type { Topic, ObservationGroup, DispositionStatus } from '../types'
+import type { AgendaLevel, GroupAlertTrigger } from '../types'
 
 const sensitivityColors = {
   high: { bg: '#fee2e2', text: '#dc2626', label: '高敏' },
@@ -64,33 +64,70 @@ const agendaConfig: Record<AgendaLevel, {
 }
 
 const gapSeverity = {
-  critical: {
-    label: '严重缺口',
-    bg: '#fef2f2',
-    border: '#fecaca',
-    text: '#b91c1c',
-  },
-  moderate: {
-    label: '中度缺口',
-    bg: '#fffbeb',
-    border: '#fde68a',
-    text: '#b45309',
-  },
-  minor: {
-    label: '轻微缺口',
-    bg: '#f8fafc',
-    border: '#e2e8f0',
-    text: '#475569',
-  },
-  none: {
-    label: '信息完整',
-    bg: '#f0fdf4',
-    border: '#bbf7d0',
-    text: '#047857',
-  },
+  critical: { label: '严重缺口', bg: '#fef2f2', border: '#fecaca', text: '#b91c1c' },
+  moderate: { label: '中度缺口', bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
+  minor: { label: '轻微缺口', bg: '#f8fafc', border: '#e2e8f0', text: '#475569' },
+  none: { label: '信息完整', bg: '#f0fdf4', border: '#bbf7d0', text: '#047857' },
 }
 
-function TopicRow({ topic, onDoubleClick }: { topic: Topic; onDoubleClick: () => void }) {
+const dispositionConfig: Record<DispositionStatus, { label: string; color: string; bg: string; icon: string }> = {
+  pending_verify: { label: '待核实', color: '#b45309', bg: '#fffbeb', icon: '🔍' },
+  contacted_official: { label: '已联系官方', color: '#1d4ed8', bg: '#eff6ff', icon: '📞' },
+  ready_to_follow: { label: '可跟进', color: '#047857', bg: '#dcfce7', icon: '✅' },
+  postponed: { label: '暂缓发稿', color: '#dc2626', bg: '#fee2e2', icon: '⏸' },
+}
+
+const dispositionOrder: DispositionStatus[] = ['pending_verify', 'contacted_official', 'ready_to_follow', 'postponed']
+
+const presetSmartGroups = [
+  { region: '京津冀', department: '', policyCategory: '经济政策', suggested: ['京津冀政策观察', '京津冀政务动态'] },
+  { region: '', department: '教育部', policyCategory: '教育改革', suggested: ['教育改革动态', '教育部政策舆情'] },
+  { region: '', department: '卫健委', policyCategory: '公共卫生', suggested: ['公共卫生舆情', '卫健委动态监测'] },
+  { region: '长三角', department: '', policyCategory: '产业政策', suggested: ['长三角产业升级', '长三角政策观察'] },
+  { region: '粤港澳大湾区', department: '', policyCategory: '', suggested: ['大湾区舆情'] },
+]
+
+function DispositionBadge({ status, onChange }: { status?: DispositionStatus; onChange?: (s: DispositionStatus | undefined) => void }) {
+  if (!status) {
+    return (
+      <select
+        className="disposition-select empty"
+        value=""
+        onChange={(e) => onChange && onChange(e.target.value as DispositionStatus)}
+      >
+        <option value="">未分配</option>
+        {dispositionOrder.map((k) => (
+          <option key={k} value={k}>{dispositionConfig[k].icon} {dispositionConfig[k].label}</option>
+        ))}
+      </select>
+    )
+  }
+  const cfg = dispositionConfig[status]
+  return (
+    <select
+      className="disposition-select"
+      style={{ background: cfg.bg, color: cfg.color, borderColor: cfg.color }}
+      value={status}
+      onChange={(e) => onChange && onChange((e.target.value || undefined) as DispositionStatus | undefined)}
+      title="点击切换处置阶段"
+    >
+      <option value="">清除</option>
+      {dispositionOrder.map((k) => (
+        <option key={k} value={k}>{dispositionConfig[k].icon} {dispositionConfig[k].label}</option>
+      ))}
+    </select>
+  )
+}
+
+function TopicRow({
+  topic,
+  onDoubleClick,
+  onDispositionChange,
+}: {
+  topic: Topic
+  onDoubleClick: () => void
+  onDispositionChange: (s: DispositionStatus | undefined) => void
+}) {
   const { assessAgenda } = useStore()
   const sens = sensitivityColors[topic.sensitivity]
   const agenda = assessAgenda(topic)
@@ -118,11 +155,7 @@ function TopicRow({ topic, onDoubleClick }: { topic: Topic; onDoubleClick: () =>
       <td style={{ width: 80, textAlign: 'center' }}>
         <div
           className="agenda-badge"
-          style={{
-            background: agendaCfg.bg,
-            borderColor: agendaCfg.border,
-            color: agendaCfg.text,
-          }}
+          style={{ background: agendaCfg.bg, borderColor: agendaCfg.border, color: agendaCfg.text }}
         >
           <span className="agenda-icon">{agendaCfg.icon}</span>
           <div>
@@ -132,9 +165,7 @@ function TopicRow({ topic, onDoubleClick }: { topic: Topic; onDoubleClick: () =>
         </div>
       </td>
       <td style={{ width: 60, textAlign: 'center' }}>
-        <span className="tag" style={{ background: sens.bg, color: sens.text }}>
-          {sens.label}
-        </span>
+        <span className="tag" style={{ background: sens.bg, color: sens.text }}>{sens.label}</span>
       </td>
       <td style={{ width: 36, textAlign: 'center', color: trendColors[topic.trend], fontWeight: 700 }}>
         {trendIcons[topic.trend]}
@@ -142,19 +173,13 @@ function TopicRow({ topic, onDoubleClick }: { topic: Topic; onDoubleClick: () =>
       <td className="topic-title-cell">
         <div className="topic-title-main">
           {topic.title}
-          {agenda.level === 'urgent' && (
-            <span className="hot-tag">HOT</span>
-          )}
+          {agenda.level === 'urgent' && <span className="hot-tag">HOT</span>}
         </div>
         <div className="topic-summary">{topic.summary}</div>
         {topic.officialInfoGap && (
           <div
             className="gap-inline"
-            style={{
-              background: gapCfg.bg,
-              borderColor: gapCfg.border,
-              color: gapCfg.text,
-            }}
+            style={{ background: gapCfg.bg, borderColor: gapCfg.border, color: gapCfg.text }}
             title={topic.officialInfoGap}
           >
             <span className="gap-inline-label">{gapCfg.label}：</span>
@@ -188,21 +213,30 @@ function TopicRow({ topic, onDoubleClick }: { topic: Topic; onDoubleClick: () =>
           <span className="response-tag no">无回应</span>
         )}
       </td>
+      <td style={{ width: 120, textAlign: 'center' }}>
+        <DispositionBadge status={topic.dispositionStatus} onChange={onDispositionChange} />
+      </td>
     </tr>
   )
 }
 
-const presetSmartGroups = [
-  { region: '京津冀', department: '', policyCategory: '经济政策', suggested: ['京津冀政策观察', '京津冀政务动态'] },
-  { region: '', department: '教育部', policyCategory: '教育改革', suggested: ['教育改革动态', '教育部政策舆情'] },
-  { region: '', department: '卫健委', policyCategory: '公共卫生', suggested: ['公共卫生舆情', '卫健委动态监测'] },
-  { region: '长三角', department: '', policyCategory: '产业政策', suggested: ['长三角产业升级', '长三角政策观察'] },
-  { region: '粤港澳大湾区', department: '', policyCategory: '', suggested: ['大湾区舆情'] },
-]
-
 export default function MonitorWindow() {
-  const { topics, allTopics, groups, groupFilter, setGroupFilter, setSelectedTopicId, addGroup, assessAgenda } = useStore()
+  const {
+    topics,
+    allTopics,
+    groups,
+    groupFilter,
+    setGroupFilter,
+    setSelectedTopicId,
+    addGroup,
+    updateGroupThreshold,
+    setDisposition,
+    assessAgenda,
+    evaluateGroupAlerts,
+  } = useStore()
   const [showAddGroup, setShowAddGroup] = useState(false)
+  const [editingThresholdGroupId, setEditingThresholdGroupId] = useState<string | null>(null)
+  const [thresholdForm, setThresholdForm] = useState<ObservationGroup['alertThreshold']>({})
   const [newGroup, setNewGroup] = useState<Partial<ObservationGroup> & {
     matchRegion?: string
     matchDept?: string
@@ -230,14 +264,47 @@ export default function MonitorWindow() {
       name: newGroup.name,
       isSmart: hasAnyRule,
       matchRule: hasAnyRule ? matchRule : undefined,
+      alertThreshold: { agendaLevel: 'alert' },
     })
     setNewGroup({})
     setShowAddGroup(false)
   }
 
+  const startEditThreshold = (g: ObservationGroup) => {
+    setEditingThresholdGroupId(g.id)
+    setThresholdForm(g.alertThreshold || {})
+  }
+
+  const saveThreshold = (gid: string) => {
+    updateGroupThreshold(gid, thresholdForm)
+    setEditingThresholdGroupId(null)
+  }
+
   const activeGroup = groupFilter ? groups.find((g) => g.id === groupFilter) : null
   const urgentCount = topics.filter((t) => assessAgenda(t).level === 'urgent').length
   const alertCount = topics.filter((t) => assessAgenda(t).level === 'alert').length
+
+  const highAlertTopics = allTopics.filter(
+    (t) => assessAgenda(t).level === 'urgent' || assessAgenda(t).level === 'alert'
+  )
+
+  const dispositionCounts = dispositionOrder.reduce(
+    (acc, k) => {
+      acc[k] = highAlertTopics.filter((t) => t.dispositionStatus === k).length
+      return acc
+    },
+    {} as Record<DispositionStatus, number>
+  )
+
+  const groupAlertMap: Record<string, GroupAlertTrigger[]> = {}
+  for (const g of groups) {
+    if (g.isSmart) {
+      groupAlertMap[g.id] = evaluateGroupAlerts(g, allTopics)
+    }
+  }
+  const totalGroupAlerts = Object.values(groupAlertMap).reduce((s, arr) => s + arr.length, 0)
+
+  const activeGroupAlerts = activeGroup && groupAlertMap[activeGroup.id] ? groupAlertMap[activeGroup.id] : []
 
   return (
     <div className="window monitor-window">
@@ -251,6 +318,11 @@ export default function MonitorWindow() {
           </div>
         </div>
         <div className="header-actions">
+          {totalGroupAlerts > 0 && (
+            <span className="threshold-alert-tag" title="观察组阈值触发">
+              🔔 {totalGroupAlerts} 条阈值预警
+            </span>
+          )}
           <span className="refresh-tag">实时同步中</span>
         </div>
       </header>
@@ -258,9 +330,15 @@ export default function MonitorWindow() {
       <div className="monitor-body">
         <aside className="group-sidebar">
           <div className="sidebar-title">
-            <span>观察组</span>
+            <span>观察组工作台</span>
             <button className="icon-btn" onClick={() => setShowAddGroup(true)} title="新建观察组">+</button>
           </div>
+
+          {totalGroupAlerts > 0 && (
+            <div className="group-alerts-banner">
+              🔔 <strong>{totalGroupAlerts}</strong> 个话题触发观察组阈值
+            </div>
+          )}
 
           {showAddGroup && (
             <div className="add-group-form">
@@ -271,27 +349,19 @@ export default function MonitorWindow() {
                 onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })}
               />
               <div className="form-label">智能匹配条件（不填则为手动分组）：</div>
-              <input
-                type="text"
-                placeholder="地区（如 京津冀）"
+              <input type="text" placeholder="地区（如 京津冀）"
                 value={newGroup.matchRegion || ''}
                 onChange={(e) => setNewGroup({ ...newGroup, matchRegion: e.target.value })}
               />
-              <input
-                type="text"
-                placeholder="部门（如 教育部）"
+              <input type="text" placeholder="部门（如 教育部）"
                 value={newGroup.matchDept || ''}
                 onChange={(e) => setNewGroup({ ...newGroup, matchDept: e.target.value })}
               />
-              <input
-                type="text"
-                placeholder="政策类别（如 教育改革）"
+              <input type="text" placeholder="政策类别（如 教育改革）"
                 value={newGroup.matchPolicy || ''}
                 onChange={(e) => setNewGroup({ ...newGroup, matchPolicy: e.target.value })}
               />
-              <input
-                type="text"
-                placeholder="关键词（可选）"
+              <input type="text" placeholder="关键词（可选）"
                 value={newGroup.matchKeyword || ''}
                 onChange={(e) => setNewGroup({ ...newGroup, matchKeyword: e.target.value })}
               />
@@ -333,24 +403,92 @@ export default function MonitorWindow() {
               const matchingTopics = g.isSmart
                 ? allTopics.filter((t) => matchTopicToGroup(t, g)).length
                 : 0
+              const alerts = groupAlertMap[g.id] || []
               return (
                 <li
                   key={g.id}
-                  className={groupFilter === g.id ? 'active' : ''}
+                  className={`group-item ${groupFilter === g.id ? 'active' : ''} ${alerts.length > 0 ? 'has-alert' : ''}`}
                   onClick={() => setGroupFilter(g.id)}
                   title={g.isSmart ? '智能分组：按条件自动匹配话题' : '手动分组'}
                 >
-                  <span className="group-name">
-                    {g.isSmart && <span className="smart-dot">⚡</span>}
-                    {g.name}
-                  </span>
-                  <span className="group-meta">
-                    {g.matchRule?.region && `·${g.matchRule.region}`}
-                    {g.matchRule?.department && `·${g.matchRule.department}`}
-                    {g.matchRule?.policyCategory && `·${g.matchRule.policyCategory}`}
-                  </span>
-                  {g.isSmart && matchingTopics > 0 && (
-                    <span className="group-count">{matchingTopics}</span>
+                  <div className="group-row">
+                    <span className="group-name">
+                      {alerts.length > 0 && <span className="alert-badge">{alerts.length}</span>}
+                      {g.isSmart && <span className="smart-dot">⚡</span>}
+                      {g.name}
+                    </span>
+                    <button
+                      className="threshold-edit-btn"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        startEditThreshold(g)
+                      }}
+                      title="设置阈值"
+                    >
+                      🔔
+                    </button>
+                  </div>
+                  <div className="group-row-sub">
+                    <span className="group-meta">
+                      {g.matchRule?.region && `·${g.matchRule.region}`}
+                      {g.matchRule?.department && `·${g.matchRule.department}`}
+                      {g.matchRule?.policyCategory && `·${g.matchRule.policyCategory}`}
+                    </span>
+                    {g.isSmart && matchingTopics > 0 && (
+                      <span className="group-count">{matchingTopics}</span>
+                    )}
+                  </div>
+                  {editingThresholdGroupId === g.id && (
+                    <div className="threshold-edit-form" onClick={(e) => e.stopPropagation()}>
+                      <div className="form-label">关注阈值（满足任一即提示）：</div>
+                      <label>
+                        <input
+                          type="number"
+                          placeholder="新增报道数"
+                          value={thresholdForm?.newReports ?? ''}
+                          onChange={(e) =>
+                            setThresholdForm({
+                              ...thresholdForm,
+                              newReports: e.target.value ? Number(e.target.value) : undefined,
+                            })
+                          }
+                        />
+                        <span>新增报道 ≥</span>
+                      </label>
+                      <label>
+                        <input
+                          type="number"
+                          placeholder="自媒体跟进数"
+                          value={thresholdForm?.selfMediaFollowUps ?? ''}
+                          onChange={(e) =>
+                            setThresholdForm({
+                              ...thresholdForm,
+                              selfMediaFollowUps: e.target.value ? Number(e.target.value) : undefined,
+                            })
+                          }
+                        />
+                        <span>自媒体 ≥</span>
+                      </label>
+                      <label>
+                        <select
+                          value={thresholdForm?.agendaLevel || ''}
+                          onChange={(e) =>
+                            setThresholdForm({
+                              ...thresholdForm,
+                              agendaLevel: (e.target.value || undefined) as 'urgent' | 'alert' | undefined,
+                            })
+                          }
+                        >
+                          <option value="">议程等级不限制</option>
+                          <option value="alert">≥ 二级预警</option>
+                          <option value="urgent">≥ 一级预警</option>
+                        </select>
+                      </label>
+                      <div className="form-actions">
+                        <button className="btn btn-primary" onClick={() => saveThreshold(g.id)}>保存</button>
+                        <button className="btn" onClick={() => setEditingThresholdGroupId(null)}>取消</button>
+                      </div>
+                    </div>
                   )}
                 </li>
               )
@@ -370,12 +508,56 @@ export default function MonitorWindow() {
                     {activeGroup.matchRule?.department && ` · 部门:${activeGroup.matchRule.department}`}
                     {activeGroup.matchRule?.policyCategory && ` · 类别:${activeGroup.matchRule.policyCategory}`}
                     {activeGroup.matchRule?.keyword && ` · 关键词:${activeGroup.matchRule.keyword}`}
+                    {activeGroup.alertThreshold && (
+                      ` · 阈值: ${activeGroup.alertThreshold.newReports !== undefined ? `报道≥${activeGroup.alertThreshold.newReports} ` : ''}${activeGroup.alertThreshold.selfMediaFollowUps !== undefined ? `自媒体≥${activeGroup.alertThreshold.selfMediaFollowUps} ` : ''}${activeGroup.alertThreshold.agendaLevel ? `≥${activeGroup.alertThreshold.agendaLevel === 'urgent' ? '一级' : '二级'}` : ''}`
+                    )}
                   </span>
                 )}
               </div>
               <button className="link-btn" onClick={() => setGroupFilter(null)}>清除筛选</button>
             </div>
           )}
+
+          {activeGroupAlerts.length > 0 && (
+            <div className="threshold-trigger-box">
+              <div className="threshold-trigger-title">🔔 当前观察组阈值触发（{activeGroupAlerts.length}）：</div>
+              <ul className="trigger-list">
+                {activeGroupAlerts.map((tr, i) => (
+                  <li key={i}>
+                    <strong>{tr.topicTitle}</strong>
+                    <span className="trigger-reasons">
+                      {tr.reasons.map((r, ri) => (
+                        <span key={ri} className="trigger-reason">{r}</span>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="disposition-dashboard">
+            <div className="disp-title">🎯 选题处置台（一级/二级预警共 {highAlertTopics.length} 个）</div>
+            <div className="disp-bar">
+              {dispositionOrder.map((k) => {
+                const cfg = dispositionConfig[k]
+                return (
+                  <div key={k} className="disp-cell" style={{ borderColor: cfg.color, background: cfg.bg }}>
+                    <div className="disp-cell-num" style={{ color: cfg.color }}>
+                      {cfg.icon} {dispositionCounts[k]}
+                    </div>
+                    <div className="disp-cell-label" style={{ color: cfg.color }}>{cfg.label}</div>
+                  </div>
+                )
+              })}
+              <div className="disp-cell unassigned">
+                <div className="disp-cell-num">
+                  ○ {highAlertTopics.filter((t) => !t.dispositionStatus).length}
+                </div>
+                <div className="disp-cell-label">未分配</div>
+              </div>
+            </div>
+          </div>
 
           <div className="agenda-legend">
             <div className="legend-title">议程预警等级说明：</div>
@@ -417,12 +599,13 @@ export default function MonitorWindow() {
                 <th style={{ width: 76 }}>自媒体跟进</th>
                 <th style={{ width: 180 }}>评论焦点</th>
                 <th style={{ width: 56 }}>官方回应</th>
+                <th style={{ width: 120 }}>处置阶段</th>
               </tr>
             </thead>
             <tbody>
               {topics.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="empty-tip">
+                  <td colSpan={9} className="empty-tip">
                     {activeGroup?.isSmart
                       ? '当前智能匹配条件下暂无话题，请尝试调整匹配规则。'
                       : '该观察组暂无话题'}
@@ -436,6 +619,7 @@ export default function MonitorWindow() {
                       key={t.id}
                       topic={t}
                       onDoubleClick={() => handleOpenTopic(t.id)}
+                      onDispositionChange={(s) => setDisposition(t.id, s)}
                     />
                   ))
               )}
@@ -444,7 +628,8 @@ export default function MonitorWindow() {
 
           <div className="tip-footnote">
             💡 双击话题行可在「对比阅读」窗口查看多来源信息，「编辑提示」窗口同步显示核实要点；
-            预警等级综合报道量、自媒体热度、评论量、敏感度、官方回应情况和信息缺口计算。
+            预警等级综合报道量、自媒体热度、评论量、敏感度、官方回应情况和信息缺口计算；
+            处置阶段可在本行或「编辑提示」窗口修改。
           </div>
         </div>
       </div>
