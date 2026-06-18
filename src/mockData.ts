@@ -1,18 +1,40 @@
 import type { ObservationGroup, Topic } from './types'
 
 export const mockGroups: ObservationGroup[] = [
-  { id: 'g1', name: '京津冀政策观察', region: '京津冀', policyCategory: '经济政策' },
-  { id: 'g2', name: '教育改革动态', department: '教育部', policyCategory: '教育改革' },
-  { id: 'g3', name: '医疗卫生舆情', department: '卫健委', region: '全国', policyCategory: '公共卫生' },
-  { id: 'g4', name: '长三角产业升级', region: '长三角', policyCategory: '产业政策' },
+  {
+    id: 'g1',
+    name: '京津冀政策观察',
+    isSmart: true,
+    matchRule: { region: '京津冀', policyCategory: '经济政策' },
+  },
+  {
+    id: 'g2',
+    name: '教育改革动态',
+    isSmart: true,
+    matchRule: { department: '教育部', policyCategory: '教育改革' },
+  },
+  {
+    id: 'g3',
+    name: '公共卫生舆情',
+    isSmart: true,
+    matchRule: { department: '卫健委', policyCategory: '公共卫生' },
+  },
+  {
+    id: 'g4',
+    name: '长三角产业升级',
+    isSmart: true,
+    matchRule: { region: '长三角', policyCategory: '产业政策' },
+  },
 ]
 
 export const mockTopics: Topic[] = [
   {
     id: 't1',
-    groupId: 'g1',
     title: '雄安新区启动区首批企业入驻政策解读引发热议',
     summary: '多家媒体报道雄安新区启动区企业入驻优惠政策，网民对政策落地时效存在质疑，自媒体出现多种解读版本。',
+    region: '京津冀',
+    department: '河北省发改委',
+    policyCategory: '经济政策',
     newReports: 47,
     selfMediaFollowUps: 283,
     commentFocuses: [
@@ -20,7 +42,8 @@ export const mockTopics: Topic[] = [
       { keyword: '落户门槛', count: 892, sentiment: 'neutral' },
       { keyword: '人才引进补贴', count: 654, sentiment: 'positive' },
     ],
-    officialInfoGap: '官方尚未发布企业入驻细则文件，优惠期限和补贴标准尚无正式说明。',
+    officialInfoGap: '官方尚未发布企业入驻细则文件，优惠期限和补贴标准尚无正式说明。多家自媒体在传"五免五减"政策，但管委会和省税务局官网均无正式文件。',
+    officialInfoGapSeverity: 'critical',
     sensitivity: 'high',
     trend: 'rising',
     lastUpdated: '2026-06-19 14:32',
@@ -40,6 +63,7 @@ export const mockTopics: Topic[] = [
         source: '河北日报',
         time: '2026-06-18 10:30',
         content: '雄安新区启动区基础设施建设已基本完成，具备企业入驻条件。管委会将按照总体规划稳步推进各项工作，相关配套政策正在制定中，将适时向社会公布。',
+        mark: 'none',
       },
       {
         id: 's2',
@@ -48,6 +72,7 @@ export const mockTopics: Topic[] = [
         source: '财经网',
         time: '2026-06-18 14:15',
         content: '记者从多个渠道获悉，雄安新区启动区已开始接受企业入驻申请。有知情人士透露，入驻企业或可享受税收减免、办公场地补贴等多项优惠政策，具体细则有望近期公布。',
+        mark: 'none',
       },
       {
         id: 's3',
@@ -56,6 +81,7 @@ export const mockTopics: Topic[] = [
         source: '21世纪经济报道',
         time: '2026-06-19 09:45',
         content: '本报记者实地走访雄安启动区发现，虽然基础设施已完工，但多数写字楼仍处于空置状态。部分物业表示已有多家企业意向登记，签约率约三成。',
+        mark: 'none',
       },
       {
         id: 's4',
@@ -64,6 +90,7 @@ export const mockTopics: Topic[] = [
         source: '微博网友@舆情观察员',
         time: '2026-06-18 22:10',
         content: '多个自媒体在传雄安新区企业"五免五减半"的税收优惠，但我翻遍了管委会和省税务局官网，连个正式文件都没看到。是我漏看了还是自媒体在编？求官方给个准信。',
+        mark: 'none',
       },
       {
         id: 's5',
@@ -72,6 +99,7 @@ export const mockTopics: Topic[] = [
         source: '知乎问答',
         time: '2026-06-19 10:20',
         content: '我们公司确实收到了招商人员的口头承诺，说前五年免税后五年减半。但问题是没有白纸黑字的文件，万一两年后政策变了怎么办？这种情况该不该先搬过去？',
+        mark: 'none',
       },
       {
         id: 's6',
@@ -80,6 +108,7 @@ export const mockTopics: Topic[] = [
         source: '辟谣平台',
         time: '2026-06-19 12:00',
         content: '近日有网络传言称雄安新区将对所有企业实行永久零税收政策。经核实，该信息不实。请以官方发布为准，切勿轻信不实传言。',
+        mark: 'none',
       },
     ],
     verificationPoints: [
@@ -93,9 +122,11 @@ export const mockTopics: Topic[] = [
   },
   {
     id: 't2',
-    groupId: 'g2',
     title: '高考志愿填报改革新方案引家长群体激烈讨论',
     summary: '教育部拟出台高考志愿填报改革方案，"平行志愿"调整为"一档多投"的消息引发广泛讨论，家长群体存在较多担忧。',
+    region: '全国',
+    department: '教育部',
+    policyCategory: '教育改革',
     newReports: 32,
     selfMediaFollowUps: 512,
     commentFocuses: [
@@ -103,7 +134,8 @@ export const mockTopics: Topic[] = [
       { keyword: '滑档风险', count: 1876, sentiment: 'negative' },
       { keyword: '复读生影响', count: 934, sentiment: 'neutral' },
     ],
-    officialInfoGap: '教育部仅通过答记者问提及改革方向，尚未公布具体实施细则和过渡方案。',
+    officialInfoGap: '教育部仅通过答记者问提及改革方向，尚未公布具体实施细则和过渡方案。家长关切的"从哪一届开始实施""是否有过渡期"等问题尚无明确正式文件。',
+    officialInfoGapSeverity: 'moderate',
     sensitivity: 'medium',
     trend: 'rising',
     lastUpdated: '2026-06-19 13:50',
@@ -123,6 +155,7 @@ export const mockTopics: Topic[] = [
         source: '教育部官网',
         time: '2026-06-17 15:30',
         content: '关于高考志愿填报方式改革，我们正在研究"一档多投"模式的可行性，目的是增加学生选择机会。具体方案将在充分论证后公布，不会影响本年度招生工作。',
+        mark: 'none',
       },
       {
         id: 's8',
@@ -131,6 +164,7 @@ export const mockTopics: Topic[] = [
         source: '中国教育报',
         time: '2026-06-18 11:20',
         content: '"一档多投"模式下，考生档案可同时投向多所符合条件的院校，最终由考生自主确认录取学校。业内专家认为这有助于减少高分低就现象，但也对高校招生工作提出了更高要求。',
+        mark: 'none',
       },
       {
         id: 's9',
@@ -139,6 +173,7 @@ export const mockTopics: Topic[] = [
         source: '家长帮论坛',
         time: '2026-06-18 23:45',
         content: '孩子辛辛苦苦备考三年，临到填报志愿了说要改规则？到底是从今年开始实施还是明年？能不能给个准信！现在家长群里都乱套了，各种说法都有。',
+        mark: 'none',
       },
       {
         id: 's10',
@@ -147,6 +182,7 @@ export const mockTopics: Topic[] = [
         source: '中国互联网联合辟谣平台',
         time: '2026-06-19 11:30',
         content: '网传2026年高考将立即执行"一档多投"新规则为不实信息。教育部明确表示，本年度招生政策不变，请考生和家长按照既定流程填报志愿。',
+        mark: 'none',
       },
     ],
     verificationPoints: [
@@ -158,9 +194,11 @@ export const mockTopics: Topic[] = [
   },
   {
     id: 't3',
-    groupId: 'g3',
     title: '多地流感病例上升 社区门诊排队情况引关注',
     summary: '南方多个城市流感就诊人数明显上升，部分社区门诊出现排队现象，网民讨论是否与新型毒株有关。',
+    region: '全国',
+    department: '卫健委',
+    policyCategory: '公共卫生',
     newReports: 18,
     selfMediaFollowUps: 94,
     commentFocuses: [
@@ -168,7 +206,8 @@ export const mockTopics: Topic[] = [
       { keyword: '疫苗有效性', count: 412, sentiment: 'neutral' },
       { keyword: '药品供应', count: 287, sentiment: 'neutral' },
     ],
-    officialInfoGap: '疾控部门尚未就近期流感高发是否涉及新毒株做出专门说明。',
+    officialInfoGap: '疾控部门尚未就近期流感高发是否涉及新毒株做出专门说明，疫苗匹配度、药品储备量等问题无详细官方数据。',
+    officialInfoGapSeverity: 'minor',
     sensitivity: 'medium',
     trend: 'stable',
     lastUpdated: '2026-06-19 12:15',
@@ -187,6 +226,7 @@ export const mockTopics: Topic[] = [
         source: '卫健委官网',
         time: '2026-06-17 10:30',
         content: '当前已进入夏季流感高发期，各地医疗机构就诊量有所增加属于正常季节性波动。建议公众注意个人卫生，高危人群可接种流感疫苗。目前流行毒株未发现异常变异。',
+        mark: 'none',
       },
       {
         id: 's12',
@@ -195,6 +235,7 @@ export const mockTopics: Topic[] = [
         source: '南方都市报',
         time: '2026-06-18 09:00',
         content: '记者走访广州、深圳多家社区卫生服务中心发现，近一周流感样病例就诊量较上月增加约四成。医生表示主要为甲型流感，症状较轻，建议轻症患者优先选择社区就诊，避免大医院交叉感染。',
+        mark: 'none',
       },
       {
         id: 's13',
@@ -203,6 +244,7 @@ export const mockTopics: Topic[] = [
         source: '小红书用户提问',
         time: '2026-06-18 16:20',
         content: '今年三月刚打的四价流感疫苗，结果六月底还是中招了，烧了三天。想问问专业人士，是不是今年流行的毒株不在疫苗覆盖范围内？',
+        mark: 'none',
       },
     ],
     verificationPoints: [
@@ -213,16 +255,19 @@ export const mockTopics: Topic[] = [
   },
   {
     id: 't4',
-    groupId: 'g4',
     title: '长三角制造业数字化转型补贴政策疑云',
     summary: '长三角多地出台制造业数字化改造补贴政策，但企业反映申请流程复杂、到账周期长，自媒体出现"补贴是噱头"的说法。',
+    region: '长三角',
+    department: '工信部',
+    policyCategory: '产业政策',
     newReports: 12,
     selfMediaFollowUps: 67,
     commentFocuses: [
       { keyword: '补贴到账时间', count: 340, sentiment: 'negative' },
       { keyword: '申请门槛', count: 256, sentiment: 'negative' },
     ],
-    officialInfoGap: '各省市补贴标准不统一，缺乏跨区域的政策解读和对比说明。',
+    officialInfoGap: '各省市补贴标准不统一，缺乏跨区域的政策解读和对比说明。官方承诺的审核周期与企业实际反馈差距较大，无第三方评估数据。',
+    officialInfoGapSeverity: 'moderate',
     sensitivity: 'low',
     trend: 'stable',
     lastUpdated: '2026-06-19 10:00',
@@ -240,6 +285,7 @@ export const mockTopics: Topic[] = [
         source: '第一财经',
         time: '2026-06-16 14:30',
         content: '记者调研发现，虽然苏浙皖沪均出台了制造业数字化改造补贴政策，但各地申请材料要求、审核流程、补贴比例差异较大，跨省经营企业面临多重申报难题，部分企业反映申请提交半年仍未收到补贴。',
+        mark: 'none',
       },
       {
         id: 's15',
@@ -248,12 +294,62 @@ export const mockTopics: Topic[] = [
         source: '脉脉用户分享',
         time: '2026-06-15 11:20',
         content: '去年年底就提交了数字化改造补贴申请，材料齐全，流程走了半年一直显示"审核中"。打电话问就是"耐心等待"。五十万的补贴说多不多说少不少，这种效率真的会打击企业积极性。',
+        mark: 'none',
       },
     ],
     verificationPoints: [
       { id: 'v14', label: '跨区域政策对比', description: '长三角各省市补贴标准和流程差异有多大？', status: 'pending' },
       { id: 'v15', label: '审核周期核实', description: '官方承诺的审核周期与实际情况是否一致？', status: 'pending' },
       { id: 'v16', label: '典型案例核实', description: '企业反映的"半年未到账"案例是否属实？是否有普遍性？', status: 'warning' },
+    ],
+  },
+  {
+    id: 't5',
+    title: '某省出台京津冀户籍互通政策 实施细则待公布',
+    summary: '媒体报道京津冀户籍互通政策将在下半年试点，但具体城市范围、社保互认细则等尚未公布，引发大量解读。',
+    region: '京津冀',
+    department: '公安部',
+    policyCategory: '经济政策',
+    newReports: 23,
+    selfMediaFollowUps: 156,
+    commentFocuses: [
+      { keyword: '落户条件放宽', count: 1020, sentiment: 'positive' },
+      { keyword: '社保转移', count: 678, sentiment: 'neutral' },
+    ],
+    officialInfoGap: '政策试点城市范围、落户门槛具体标准、社保年限互认规则等核心问题尚无正式文件。',
+    officialInfoGapSeverity: 'critical',
+    sensitivity: 'high',
+    trend: 'rising',
+    lastUpdated: '2026-06-19 15:10',
+    involvedParties: ['公安部户政管理局', '京津冀三地人社部门'],
+    hasOfficialResponse: false,
+    timeline: [
+      { time: '06-17 10:00', event: '某省党报刊登户籍互通改革文章' },
+      { time: '06-18 14:00', event: '多家自媒体解读"北京户口放开"传言' },
+    ],
+    sources: [
+      {
+        id: 's16',
+        category: 'media',
+        title: '京津冀户籍互通试点将启动 专家解读利好',
+        source: '新京报',
+        time: '2026-06-17 16:20',
+        content: '记者从相关渠道获悉，京津冀户籍互通试点方案已进入最后审批阶段，预计三季度正式公布。试点城市有望包括雄安新区及部分环京县市。',
+        mark: 'none',
+      },
+      {
+        id: 's17',
+        category: 'doubt',
+        title: '"北三县落户北京"是真是假？官方回复"未接到通知"',
+        source: '今日头条网民爆料',
+        time: '2026-06-18 19:30',
+        content: '今天打了三河户籍科电话，工作人员说没收到任何关于户籍互通的文件。网上自媒体传得热火朝天，不会又是烟雾弹吧？',
+        mark: 'none',
+      },
+    ],
+    verificationPoints: [
+      { id: 'v17', label: '文件真实性核实', description: '某省党报刊登的文章是否代表政策已通过审批？', status: 'warning' },
+      { id: 'v18', label: '试点范围确认', description: '具体哪些城市纳入试点？是否有正式名单？', status: 'pending' },
     ],
   },
 ]

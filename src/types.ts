@@ -1,12 +1,17 @@
 export interface ObservationGroup {
   id: string
   name: string
-  region?: string
-  department?: string
-  policyCategory?: string
+  isSmart: boolean
+  matchRule?: {
+    region?: string
+    department?: string
+    policyCategory?: string
+    keyword?: string
+  }
 }
 
 export type SourceCategory = 'authoritative' | 'media' | 'doubt' | 'rumor'
+export type SourceMark = 'none' | 'read' | 'starred'
 
 export interface SourceItem {
   id: string
@@ -16,6 +21,7 @@ export interface SourceItem {
   time: string
   content: string
   url?: string
+  mark?: SourceMark
 }
 
 export interface CommentFocus {
@@ -31,15 +37,28 @@ export interface VerificationPoint {
   status: 'pending' | 'verified' | 'warning'
 }
 
+export type AgendaLevel = 'urgent' | 'alert' | 'watch' | 'routine'
+
+export interface AgendaAssessment {
+  level: AgendaLevel
+  score: number
+  label: string
+  suggestion: string
+  factors: { label: string; value: number; weight: number }[]
+}
+
 export interface Topic {
   id: string
-  groupId: string
   title: string
   summary: string
+  region?: string
+  department?: string
+  policyCategory?: string
   newReports: number
   selfMediaFollowUps: number
   commentFocuses: CommentFocus[]
   officialInfoGap: string
+  officialInfoGapSeverity: 'critical' | 'moderate' | 'minor' | 'none'
   sensitivity: 'high' | 'medium' | 'low'
   trend: 'rising' | 'stable' | 'declining'
   sources: SourceItem[]
